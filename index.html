@@ -89,9 +89,9 @@ for(const w of P.walls){
   op[o.name]={r,o}; seg(p,o.a,0,P.ceiling);seg(o.a,o.b,0,o.z0);seg(o.a,o.b,o.z1,P.ceiling);p=o.b;
   if(o.name.includes('창')){
    const c=(x?r[1]+r[3]:r[0]+r[2])/2, t=45, f=(a,b,z0,z1,m,h=35)=>x?box(a,c-h,b,c+h,z0,z1,m):box(c-h,a,c+h,b,z0,z1,m);
-   if(o.louver){ // 루버창: 검은 틀과 거의 닫힌 가로 날개
+   if(o.louver){ // 루버창: 검은 틀과 거의 닫힌 가로 날개. 빗물이 밖으로 흐르게 바깥쪽 끝이 아래
     f(o.a,o.a+t,o.z0,o.z1,'louver');f(o.b-t,o.b,o.z0,o.z1,'louver');f(o.a+t,o.b-t,o.z0,o.z0+t,'louver');f(o.a+t,o.b-t,o.z1-t,o.z1,'louver');
-    const n=Math.round((o.z1-o.z0-2*t)/90),d=(o.z1-o.z0-2*t)/n;for(let k=0;k<n;k++){const s=f(o.a+t,o.b-t,o.z0+t+(k-.06)*d,o.z0+t+(k+1.06)*d,'louver',3);s.rotation.x=22*rad0}
+    const n=Math.round((o.z1-o.z0-2*t)/90),d=(o.z1-o.z0-2*t)/n;for(let k=0;k<n;k++){const s=f(o.a+t,o.b-t,o.z0+t+(k-.06)*d,o.z0+t+(k+1.06)*d,'louver',3);s.rotation.x=-22*rad0}
     const q=[...r];q[i]=o.a;q[j]=o.b;solid(...q,o.z0,o.z1);continue}
    f(o.a,o.a+t,o.z0,o.z1,'frame');f(o.b-t,o.b,o.z0,o.z1,'frame');f(o.a+t,o.b-t,o.z0,o.z0+t,'frame');f(o.a+t,o.b-t,o.z1-t,o.z1,'frame');
    const s0=o.pass?o.b-t-o.pass:0;if(o.pass){ // 연 상태의 미닫이: 두 짝을 한쪽으로 겹쳐 둔다
