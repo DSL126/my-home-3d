@@ -91,7 +91,9 @@ function box(x0,y0,x1,y1,z0,z1,m,to=S){
 const hit=[];
 const solid=(x0,y0,x1,y1,z0,z1)=>{if(z0<1500&&z1>120)hit.push([x0/1000,y0/1000,x1/1000,y1/1000])};
 const op={},rad0=Math.PI/180;
-for(const w of P.walls){
+// 벽마다 딸린 물체를 모아 두고, 확대했을 때 보고 있는 방을 가리는 벽만 흐리게 한다
+const wm=P.walls.map(w=>({w,k:0,on:false,ms:[],mats:new Map()})),own=(e,o)=>e.ms.push([o,o.material]);
+for(const w of P.walls){ const n0=S.children.length,c0=caps.children.length,take=()=>{for(const o of[...S.children.slice(n0),...caps.children.slice(c0)])own(wm[P.walls.indexOf(w)],o)};
  const r=w.rect,x=w.axis=='x',i=x?0:1,j=i+2;
  const seg=(a,b,z0,z1)=>{if(b-a<1||z1-z0<1)return;const q=[...r];q[i]=a;q[j]=b;solids.push(box(...q,z0,z1,'wall'));solid(...q,z0,z1);if(z1==P.ceiling)box(...q,z1,z1+4,'cut',caps)};
  let p=r[i];
@@ -109,8 +111,8 @@ for(const w of P.walls){
     const q=[...r];q[i]=o.a;q[j]=s0;solid(...q,o.z0,o.z1);continue}
    if(o.bar)f(o.a+t,o.b-t,o.bar-35,o.bar+35,'frame');if(o.b-o.a>900){const m=(o.a+o.b)/2;f(m-t/2,m+t/2,o.z0+t,o.z1-t,'frame')}
    f(o.a+t,o.b-t,o.z0+t,o.z1-t,'glass',3); const q=[...r];q[i]=o.a;q[j]=o.b;solid(...q,o.z0,o.z1)}}
- seg(p,r[j],0,P.ceiling)}
-function leaf(n,hx,hy,deg,m='door',e=10){const {o}=op[n],g=new T.Group();box(0,-20,o.b-o.a,20,e,o.z1-e,m,g);g.position.set(hx/1000,0,-hy/1000);g.rotation.y=deg*rad0;S.add(g);return g}
+ seg(p,r[j],0,P.ceiling);take()}
+function leaf(n,hx,hy,deg,m='door',e=10){const {o}=op[n],g=new T.Group();box(0,-20,o.b-o.a,20,e,o.z1-e,m,g);g.position.set(hx/1000,0,-hy/1000);g.rotation.y=deg*rad0;S.add(g);own(wm.find(e=>e.w.rect==op[n].r),g.children[0]);return g}
 let bedDoor;
 {const e=op['현관문'];leaf('현관문',e.o.a,e.r[3]-60,0,'edoor',0);hit.push([e.o.a/1000,e.r[1]/1000,e.o.b/1000,e.r[3]/1000]);
  const b=op['침실문'];bedDoor=leaf('침실문',b.r[0]+22,b.o.b-25,180);const t=op['욕실문'];leaf('욕실문',t.r[0],t.o.a+25,175);const v=op['발코니문'];leaf('발코니문',v.r[2],v.o.a,50)}
@@ -121,15 +123,20 @@ box(0,0,...P.size,-200,-12,'wall');
 for(const q of P.fixtures)solid(...q.rect,q.z0,q.z1);
 // 가구, 가전, 설비 부품. 여닫이와 서랍은 '수납' 단추로 연다
 const movers=[];
+const inR=([a,b,c,d],q,m)=>q[0]>=a-m&&q[1]>=b-m&&q[2]<=c+m&&q[3]<=d+m;
+// 키 큰 가구는 긴 변이 닿은 벽에 딸린 것으로 본다
+const tall=P.fixtures.filter(q=>q.z1>1500).map(q=>{const [a,b,c,d]=q.rect,x=c-a>=d-b;let best=null,m=80;for(const e of wm){const [A,B,C,D]=e.w.rect;if((e.w.axis=='x')!=x)continue;
+ const over=x?Math.min(c,C)-Math.max(a,A):Math.min(d,D)-Math.max(b,B),gap=x?Math.min(Math.abs(b-D),Math.abs(d-B)):Math.min(Math.abs(a-C),Math.abs(c-A));if(over>300&&gap<m){m=gap;best=e}}return [q,best]}).filter(q=>q[1]);
+function home(o,r,z0){const f=P.fixtures.find(q=>inR(q.rect,r,60)&&z0>=q.z0-60&&z0<q.z1),t=f&&tall.find(q=>q[0]==f);if(t)return own(t[1],o);if(f)return;const e=wm.find(e=>inR(e.w.rect,r,75));if(e)own(e,o)}
 const cdev=new T.Group();S.add(cdev);
 for(const q of P.parts){const to=q.g=='ceil'?cdev:S;
  if(q.cyl){const [ax,a,b,r,p0,p1]=q.cyl,o=new T.Mesh(new T.CylinderGeometry(r/1000,r/1000,(p1-p0)/1000,r>60?40:16),M[q.m]),c=(p0+p1)/2000,u=a/1000,v=b/1000;
   if(ax=='z')o.position.set(u,c,-v);else if(ax=='x'){o.position.set(c,v,-u);o.rotation.z=Math.PI/2}else{o.position.set(u,v,-c);o.rotation.x=Math.PI/2}
-  o.castShadow=q.g!='ceil';o.receiveShadow=true;to.add(o);solids.push(o);continue}
+  o.castShadow=q.g!='ceil';o.receiveShadow=true;to.add(o);solids.push(o);if(to==S)home(o,ax=='z'?[a-r,b-r,a+r,b+r]:ax=='x'?[p0,a-r,p1,a+r]:[a-r,p0,a+r,p1],ax=='z'?p0:b-r);continue}
  const mv=q.h||q.s,g=mv?new T.Group():to,[hx,hy]=q.h||[0,0],[a,b,c,d]=q.r,o=box(a-hx,b-hy,c-hx,d-hy,...q.z,q.m,g);
  if(q.g=='ceil'||q.z[1]-q.z[0]<6)o.castShadow=false;
  if(mv){g.position.set(hx/1000,0,-hy/1000);S.add(g);movers.push([g,q])}
- solids.push(o)}
+ solids.push(o);if(to==S)home(o,q.r,q.z[0])}
 function openAll(on){bedDoor.rotation.y=(on?235:180)*rad0; // 붙박이장 문과 겹치지 않게 침실문을 조금만 연다
  for(const [g,q] of movers)q.h?g.rotation.y=on?q.h[2]*Math.PI/180:0:g.position.set(on?q.s[0]/1000:0,0,on?-q.s[1]/1000:0);
  $('open').setAttribute('aria-pressed',on);R.shadowMap.needsUpdate=true;dirty=true}
@@ -192,10 +199,22 @@ const spots={'현관':at(3150,en[1]+500,3400,2500),'주방':at(5000,4600,5700,80
 function go(n){const s=spots[n];pos.set(s[0],1.55,-s[1]);yaw=Math.atan2(-(s[2]-s[0]),(s[3]-s[1]));pitch=-.08;goal=null;dirty=true}
 function shift(){const b=$('ui').offsetHeight,h=innerHeight;$('stick').style.bottom=b+8+'px';
  cam.setViewOffset(innerWidth,h,0,mode=='walk'?(b-64)/3:h>420?(b-64)/2:b/2,innerWidth,h);dirty=true;return Math.max(.35,1-(b+(h>420?80:8))/h)}
+let far0=20,near=false;
+function crosses(c,p,[a,b,x,y]){ // 눈에서 점까지의 선분이 벽을 지나는가
+ let t0=0,t1=1;for(const [s,e,l,h] of[[c.x,p[0],a/1000,x/1000],[-c.z,p[1],b/1000,y/1000],[c.y,p[2],0,CZ]]){const d=e-s;if(Math.abs(d)<1e-6){if(s<l||s>h)return false;continue}
+  const u=(l-s)/d,w=(h-s)/d;t0=Math.max(t0,Math.min(u,w));t1=Math.min(t1,Math.max(u,w))}return t0<t1}
+function see(){const c=cam.position,g=oc.target,d=c.distanceTo(g)/far0;near=mode=='all'&&d<(near?.8:.74);
+ if(!near){for(const e of wm)e.on=false;return}
+ const t=c.y-g.y>.05?Math.min(3,(c.y-.6)/(c.y-g.y)):1,x=Math.max(.2,Math.min(W-.2,c.x+(g.x-c.x)*t)),y=Math.max(.2,Math.min(D-.2,-(c.z+(g.z-c.z)*t)));
+ const gap=q=>Math.hypot(Math.max(q[0]/1000-x,0,x-q[2]/1000),Math.max(q[1]/1000-y,0,y-q[3]/1000)),q=P.rooms.map(o=>o.rect).sort((a,b)=>gap(a)-gap(b))[0],pts=[];
+ for(let i=-2;i<3;i++)for(let j=-2;j<3;j++)for(const z of[.1,1.2])pts.push([Math.max(q[0]/1000+.05,Math.min(q[2]/1000-.05,x+i*.8)),Math.max(q[1]/1000+.05,Math.min(q[3]/1000-.05,y+j*.8)),z]);
+ const o={x,y:1,z:-y},vis=pts.filter(p=>!wm.some(e=>crosses(o,p,e.w.rect)));for(const e of wm)e.on=vis.some(p=>crosses(c,p,e.w.rect))}
+function fade(dt){if(dirty)see();for(const e of wm){const g=+e.on;if(e.k==g)continue;e.k=mode!='all'?0:g>e.k?Math.min(1,e.k+dt*5):Math.max(0,e.k-dt*5);dirty=true;
+ for(const [o,m] of e.ms){if(!e.k){o.material=m;continue}let c=e.mats.get(m);if(!c){c=m.clone();c.transparent=true;c.userData.gh=true;e.mats.set(m,c)}c.opacity=m.opacity*(1-.9*e.k);c.depthWrite=e.k<.5&&m.depthWrite;o.material=c}}}
 function frame(){ // 화면 비율에 맞춰 집 전체가 보이도록 거리를 정한다
  const a=innerWidth/innerHeight,fr=shift(),fit=(w,h)=>Math.max(h/fr,w/(a*.94))/2/Math.tan(cam.fov*rad/2);
  if(mode=='plan'){oc.target.set(W/2,0,-D/2);cam.position.set(W/2,fit(W+.4,D+.4)+CZ,-D/2+.001)}
- else{oc.target.set(W/2,.6,-D/2);cam.position.copy(oc.target).add(new T.Vector3(-.42,.95,.72).normalize().multiplyScalar(fit(9.6,8.2)+2.5))}
+ else{oc.target.set(W/2,.6,-D/2);far0=fit(9.6,8.2)+2.5;cam.position.copy(oc.target).add(new T.Vector3(-.42,.95,.72).normalize().multiplyScalar(far0))}
  oc.update()}
 function set(m){mode=m;const w=m=='walk',p=m=='plan';document.body.classList.toggle('walk',w);document.body.classList.add('ok');
  for(const k of['all','walk','plan'])$('m-'+k).setAttribute('aria-pressed',k==m);
@@ -265,7 +284,7 @@ const ao=R.capabilities.isWebGL2?(()=>{
  return {on:true,lock:false,
   size(){const b=R.getDrawingBufferSize(new T.Vector2()),k=Math.min(2,Math.sqrt(2e6/(b.x*b.y))),w=Math.max(1,Math.round(b.x*k)),h=Math.max(1,Math.round(b.y*k));g.setSize(w,h);a.setSize(w,h);u.px.value.set(1/w,1/h)},
   pre(){const hid=[],ns=R.shadowMap.needsUpdate;R.shadowMap.needsUpdate=false; // 그림자는 천장까지 있는 본 화면에서 계산한다
-   S.traverse(o=>{if(o.visible&&(o==dome||o==lines||o.material&&(o.material==M.glass||o.material==M.shade))){o.visible=false;hid.push(o)}});
+   S.traverse(o=>{if(o.visible&&(o==dome||o==lines||o.material&&(o.material==M.glass||o.material==M.shade||o.material.userData.gh))){o.visible=false;hid.push(o)}});
    S.overrideMaterial=nm;R.setRenderTarget(g);R.render(S,cam);S.overrideMaterial=null;for(const o of hid)o.visible=true;
    u.P.value.copy(cam.projectionMatrix);u.Q.value.copy(cam.projectionMatrixInverse);quad.material=calc;R.setRenderTarget(a);R.render(qs,qc);R.setRenderTarget(null);R.shadowMap.needsUpdate=ns},
   post(){quad.material=mul;R.autoClear=false;R.render(qs,qc);R.autoClear=true}}})():null;
@@ -280,13 +299,13 @@ function loop(t){requestAnimationFrame(loop);const dt=Math.min((t-last)/1000,.05
   if(fx||fy){const s=Math.sin(yaw),c=Math.cos(yaw),n=Math.max(1,Math.hypot(fx,fy));step((fx*c-fy*s)/n*sp,(fx*s+fy*c)/n*sp)}
   else if(goal){const dx=goal[0]-pos.x,dy=goal[1]+pos.z,l=Math.hypot(dx,dy);if(l<.05||!step(dx/l*Math.min(sp*1.3,l),dy/l*Math.min(sp*1.3,l)))goal=null}
   cam.position.copy(pos);dome.position.copy(pos);cam.rotation.set(pitch,yaw,0,'YXZ')}
- if(!dirty)return;dirty=false;cam.updateMatrixWorld();draw(t);
+ fade(dt);if(!dirty)return;dirty=false;cam.updateMatrixWorld();draw(t);
  // 북쪽: +x에서 반시계 방향으로 nb
  const e=cam.matrixWorld.elements,nx=Math.cos(nb),nz=-Math.sin(nb),rl=Math.hypot(e[0],e[2])||1,r=[e[0]/rl,e[2]/rl];$('nd').setAttribute('transform',`rotate(${Math.atan2(nx*r[0]+nz*r[1],nx*r[1]-nz*r[0])/rad})`);
  // 겹치는 글자는 숨기고, 확대하면 다시 나타난다
  {const put=[];for(const q of L){const [el,p,c]=q;if(c=='e'?!pins:!dim){el.style.visibility='hidden';continue}q.w=q.w||el.offsetWidth;q.h=q.h||el.offsetHeight;v.copy(p).project(cam);const x=(v.x+1)/2*innerWidth,y=(1-v.y)/2*innerHeight;
   const over=v.z>1||c=='e'&&mode=='walk'&&blocked(p)||put.some(b=>Math.abs(b.x-x)<(b.w+q.w)/2&&Math.abs(b.y-y)<(b.h+q.h)/2);el.style.visibility=over?'hidden':'';if(!over)put.push({x,y,w:q.w,h:q.h});el.style.transform=`translate(${x}px,${y}px) translate(-50%,-50%)`}}}
 setDate(new Date(),720);set('all');light();shift();requestAnimationFrame(loop);
-window.__view={solar,sunAt(d,m,s){dateV=d;minV=m;if(s)$('sky').value=s;light();return $('info').textContent},set,go,showDim,showPins,openAll,movers,ao,bedDoor,redraw(){dirty=true},look(y,p){yaw=y;pitch=p;dirty=true},pos,step,bad,spots};
+window.__view={cam,oc,wm,solar,sunAt(d,m,s){dateV=d;minV=m;if(s)$('sky').value=s;light();return $('info').textContent},set,go,showDim,showPins,openAll,movers,ao,bedDoor,redraw(){dirty=true},look(y,p){yaw=y;pitch=p;dirty=true},pos,step,bad,spots};
 }}
 </script></body></html>
